@@ -1,0 +1,58 @@
+name: Music wheel (linux x86_64, Python 3.11)
+# Global Muzik botu için: stereo 128 kbps Opus yamalı ntgcalls 3.0.7 paketi.
+# Sadece Railway'de kullanılan platform derlenir; paket bir GitHub sürümüne eklenir.
+on:
+  push:
+    branches: [ music-stereo ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/pytgcalls/ntgcalls/manylinux-x86_64:latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Python Requirements
+        run: python3 -m pip install "git+https://github.com/pytgcalls/cibuildwheel.git" setuptools
+        shell: bash
+
+      - name: Build wheel
+        run: python3 -m cibuildwheel --output-dir wheelhouse
+        shell: bash
+        env:
+          CIBW_PROJECT_REQUIRES_PYTHON: ">=3.10"
+          CIBW_BUILD: cp311-manylinux_x86_64
+          CIBW_TEST_SKIP: "*"
+          CIBW_CONTAINER_ENGINE: none
+          CIBW_ENVIRONMENT: "PYPI_TAGS=1"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ntgcalls-music-wheel
+          path: ./wheelhouse/*.whl
+          if-no-files-found: error
+
+      - name: Publish to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if ! command -v gh >/dev/null; then
+            (type -p dnf >/dev/null && dnf install -y 'dnf-command(config-manager)' && dnf config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo && dnf install -y gh) || \
+            (type -p yum >/dev/null && yum install -y yum-utils && yum-config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo && yum install -y gh)
+          fi
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          TAG=music-3.0.7
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "ntgcalls 3.0.7 music (stereo 128 kbps)" --notes "Opus stereo + maxaveragebitrate=128000 (ntgcalls #83)."
+          gh release upload "$TAG" wheelhouse/*.whl -R "$GITHUB_REPOSITORY" --clobber
+          ls -la wheelhouse

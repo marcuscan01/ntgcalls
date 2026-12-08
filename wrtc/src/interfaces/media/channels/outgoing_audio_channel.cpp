@@ -41,6 +41,10 @@ namespace wrtc::interfaces::media::channels {
                 webrtc::Codec codec = webrtc::CreateAudioCodec(id, name, clockrate, channels);
                 codec.SetParam(webrtc::kCodecParamUseInbandFec, 1);
                 codec.SetParam(webrtc::kCodecParamPTime, 60);
+                // Müzik kalitesi: stereo + 128 kbps (yoksa WebRTC tek kanal 32 kbps VoIP modunu seçiyor, ntgcalls #83)
+                codec.SetParam(webrtc::kCodecParamStereo, 1);
+                codec.SetParam(webrtc::kCodecParamSPropStereo, 1);
+                codec.SetParam(webrtc::kCodecParamMaxAverageBitrate, 128000);
                 for (const auto& [type, subtype] : feedbackTypes) {
                     codec.AddFeedbackParam(webrtc::FeedbackParam(type, subtype));
                 }
